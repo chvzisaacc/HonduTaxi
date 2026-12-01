@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "477912328593",
+    "project_id": "hondutaxi-ffab7",
+    "storage_bucket": "hondutaxi-ffab7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:477912328593:android:d74d140b451c14c6911230",
+        "android_client_info": {
+          "package_name": "com.hondutaxi.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA31SAUjat4mwv6Urfd1AGTUdkRQmdxewA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
