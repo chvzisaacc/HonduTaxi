@@ -6,14 +6,10 @@ plugins {
 
 android {
     namespace = "com.example.hondutaxi"
-    compileSdk {
-        version = release(36) {
-            minorApiLevel = 1
-        }
-    }
+    compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.example.hondutaxi"
+        applicationId = "com.hondutaxi.app"
         minSdk = 24
         targetSdk = 36
         versionCode = 1
