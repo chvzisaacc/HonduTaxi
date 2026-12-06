@@ -13,26 +13,29 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
 sealed interface FaseFinalizar {
-    data object Editando : FaseFinalizar
+    data object Detectando : FaseFinalizar
+    data object Listo : FaseFinalizar
     data object Finalizando : FaseFinalizar
     data object GpsNoDisponible : FaseFinalizar
     data class Error(val mensaje: String) : FaseFinalizar
 }
 
+/** Lo que se detectó automáticamente con el GPS al abrir el modal. */
+data class DeteccionDestino(
+    val latitud: Double,
+    val longitud: Double,
+    val precision: Double,
+    val departamento: String,
+    val barrio: String,
+    val direccion: Direccion?
+)
+
 /** Estado del modal "Finalizar carrera". */
 data class FinalizarUi(
     val carrera: Carrera,
-    val departamento: String,
-    val zonas: List<Zona> = emptyList(),
-    val cargandoZonas: Boolean = true,
-    val busqueda: String = "",
-    val zona: Zona? = null,
-    val fase: FaseFinalizar = FaseFinalizar.Editando
-) {
-    val zonasFiltradas: List<Zona>
-        get() = if (busqueda.isBlank() || zona != null) zonas
-        else zonas.filter { it.nombre.contains(busqueda, ignoreCase = true) }
-}
+    val fase: FaseFinalizar = FaseFinalizar.Detectando,
+    val deteccion: DeteccionDestino? = null
+)
 
 data class AvisoFinalizada(val km: Double)
 
@@ -74,31 +77,49 @@ class ActivasViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- Modal Finalizar ----------
 
+    /** Abre el modal y detecta departamento y zona de bajada automáticamente. */
     fun abrirFinalizar(carrera: Carrera) {
-        val dep = perfil?.departamento?.takeIf { it.isNotBlank() }
-            ?: carrera.departamentoOrigen.takeIf { it.isNotBlank() }
-            ?: "Francisco Morazán"
-        _ui.update { it.copy(finalizando = FinalizarUi(carrera, dep)) }
-        cargarZonas(dep)
+        _ui.update { it.copy(finalizando = FinalizarUi(carrera)) }
+        detectar()
     }
 
-    fun cambiarDepartamento(dep: String) {
-        modificar { it.copy(departamento = dep, zona = null, busqueda = "", zonas = emptyList(), cargandoZonas = true) }
-        cargarZonas(dep)
-    }
-
-    private fun cargarZonas(dep: String) {
+    /** Captura el GPS, consulta el Geocoder y busca la zona. También sirve para "Reintentar". */
+    fun detectar() {
+        val carrera = _ui.value.finalizando?.carrera ?: return
+        modificar(carrera.id) { it.copy(fase = FaseFinalizar.Detectando, deteccion = null) }
         viewModelScope.launch {
-            val zonas = runCatching { repo.zonas(dep) }.getOrDefault(emptyList())
-            // Ignora la respuesta si mientras tanto cambió de departamento.
-            modificar { if (it.departamento == dep) it.copy(zonas = zonas, cargandoZonas = false) else it }
+            val contexto = getApplication<Application>()
+            val loc = Ubicacion.actual(contexto)
+            if (loc == null) {
+                modificar(carrera.id) { it.copy(fase = FaseFinalizar.GpsNoDisponible) }
+                return@launch
+            }
+            val dir = Ubicacion.direccion(contexto, loc.latitude, loc.longitude)
+            val departamento = ZonaAutomatica.departamentoDe(
+                dir, perfil?.departamento?.takeIf { it.isNotBlank() } ?: carrera.departamentoOrigen
+            )
+            val zonas = if (departamento.isBlank()) emptyList()
+            else runCatching { repo.zonas(departamento) }.getOrDefault(emptyList())
+            val zona = ZonaAutomatica.buscar(zonas, loc.latitude, loc.longitude, dir)
+            val barrio = zona?.nombre
+                ?: dir?.barrio?.takeIf { it.isNotBlank() }
+                ?: Ubicacion.NO_IDENTIFICADO
+
+            modificar(carrera.id) {
+                it.copy(
+                    fase = FaseFinalizar.Listo,
+                    deteccion = DeteccionDestino(
+                        latitud = loc.latitude,
+                        longitud = loc.longitude,
+                        precision = loc.accuracy.toDouble(),
+                        departamento = departamento,
+                        barrio = barrio,
+                        direccion = dir
+                    )
+                )
+            }
         }
     }
-
-    fun buscar(texto: String) = modificar { it.copy(busqueda = texto, zona = null, fase = FaseFinalizar.Editando) }
-
-    fun seleccionarZona(zona: Zona) =
-        modificar { it.copy(zona = zona, busqueda = zona.nombre, fase = FaseFinalizar.Editando) }
 
     fun cancelar() {
         // No se puede cerrar mientras se está guardando.
@@ -106,45 +127,36 @@ class ActivasViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(finalizando = null) }
     }
 
-    fun gpsDenegado() = modificar { it.copy(fase = FaseFinalizar.GpsNoDisponible) }
-
     fun confirmar() {
         val f = _ui.value.finalizando ?: return
-        val zona = f.zona ?: return
-        if (f.fase == FaseFinalizar.Finalizando) return
+        val d = f.deteccion ?: return
+        if (f.fase != FaseFinalizar.Listo && f.fase !is FaseFinalizar.Error) return
         val carrera = f.carrera
 
-        modificar { it.copy(fase = FaseFinalizar.Finalizando) }
+        modificar(carrera.id) { it.copy(fase = FaseFinalizar.Finalizando) }
         viewModelScope.launch {
-            val contexto = getApplication<Application>()
-            val loc = Ubicacion.actual(contexto)
-            if (loc == null) {
-                modificar { it.copy(fase = FaseFinalizar.GpsNoDisponible) }
-                return@launch
-            }
-            val dir = Ubicacion.direccion(contexto, loc.latitude, loc.longitude)
             val km = Ubicacion.distanciaKm(
-                carrera.latitudAbordaje, carrera.longitudAbordaje, loc.latitude, loc.longitude
+                carrera.latitudAbordaje, carrera.longitudAbordaje, d.latitud, d.longitud
             )
+            val dir = d.direccion
             val datos = mapOf<String, Any>(
                 "estado" to ActivasConfig.ESTADO_FINALIZADA,
                 "finViaje" to Timestamp.now(),
-                "latitudBajada" to loc.latitude,
-                "longitudBajada" to loc.longitude,
-                "precisionFin" to loc.accuracy.toDouble(),
-                // La zona elegida por el taxista manda sobre el barrio del Geocoder.
-                "barrioDestino" to zona.nombre,
+                "latitudBajada" to d.latitud,
+                "longitudBajada" to d.longitud,
+                "precisionFin" to d.precision,
+                "barrioDestino" to d.barrio,
                 "ciudadDestino" to (dir?.ciudad?.ifBlank { null } ?: Ubicacion.NO_IDENTIFICADO),
-                "departamentoDestino" to f.departamento,
+                "departamentoDestino" to d.departamento.ifBlank { Ubicacion.NO_IDENTIFICADO },
                 "paisDestino" to (dir?.pais?.ifBlank { null } ?: "Honduras"),
-                "lugarBajada" to (dir?.linea?.ifBlank { null } ?: "${zona.nombre}, ${f.departamento}, Honduras"),
+                "lugarBajada" to (dir?.linea?.ifBlank { null } ?: "${d.barrio}, ${d.departamento}, Honduras"),
                 "distanciaRecorrida" to km
             )
             try {
                 withTimeout(15_000) { repo.finalizar(carrera.id, datos) }
                 _ui.update { it.copy(finalizando = null, aviso = AvisoFinalizada(km)) }
             } catch (e: Exception) {
-                modificar {
+                modificar(carrera.id) {
                     it.copy(fase = FaseFinalizar.Error("No se pudo finalizar. Revisa tu conexión e intenta de nuevo."))
                 }
             }
@@ -153,8 +165,12 @@ class ActivasViewModel(app: Application) : AndroidViewModel(app) {
 
     fun cerrarAviso() = _ui.update { it.copy(aviso = null) }
 
-    private fun modificar(cambio: (FinalizarUi) -> FinalizarUi) =
-        _ui.update { estado -> estado.finalizando?.let { estado.copy(finalizando = cambio(it)) } ?: estado }
+    /** Solo cambia el modal si sigue abierto para la misma carrera. */
+    private fun modificar(carreraId: String, cambio: (FinalizarUi) -> FinalizarUi) =
+        _ui.update { estado ->
+            val f = estado.finalizando
+            if (f != null && f.carrera.id == carreraId) estado.copy(finalizando = cambio(f)) else estado
+        }
 
     // ---------- SOLO PRUEBAS ----------
     fun crearCarreraDePrueba() {

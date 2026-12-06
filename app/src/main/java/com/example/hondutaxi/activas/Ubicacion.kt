@@ -87,6 +87,12 @@ object Ubicacion {
         )
     }
 
+    fun distanciaMetros(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+        val r = FloatArray(1)
+        Location.distanceBetween(lat1, lon1, lat2, lon2, r)
+        return r[0].toDouble()
+    }
+
     /** Distancia en km (línea recta origen-destino, como pide el PDF para el dashboard). */
     fun distanciaKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
         val r = FloatArray(1)
