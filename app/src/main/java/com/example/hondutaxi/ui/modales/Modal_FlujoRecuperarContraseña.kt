@@ -1,15 +1,15 @@
-package com.example.hondutaxi.ui.modales
+﻿package com.example.hondutaxi.ui.modales
 
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.util.Patterns
 import android.widget.Toast
-import androidx.collection.orderedScatterSetOf
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import com.google.firebase.firestore.FirebaseFirestore
+import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
@@ -43,45 +43,61 @@ fun FlujoRecuperarContrasenaModal(
         correoDestino: String,
         nombreConductor: String,
         codigo: String,
-        onResultado: (Boolean) -> Unit
-    ){
-        Thread{
-            try{
+        onResultado: (Boolean, String) -> Unit
+    ) {
+        Thread {
+            try {
                 val url = URL("https://api.emailjs.com/api/v1.0/email/send")
-                val conn = url.openConnection() as HttpURLConnection
-                conn.requestMethod = "POST"
-                conn.setRequestProperty("Content-Type", "application/json")
-                conn.doOutput = true
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    setRequestProperty("Content-Type", "application/json")
+                    doOutput = true
+                    connectTimeout = 15000
+                    readTimeout = 15000
+                }
 
-                val jsonBody = """
-                    {
-                      "service_id":"service_oh6tr9v",
-                      "template_id": "template_c0ostbo",
-                      "user_id": "O6x2Xz8OTJdNpUj6F",
-                      "template_params":{
-                        "to_email": "$correoDestino",
-                        "to_name": "$nombreConductor",
-                        "codigo": "$codigo"
-                      }
-                    }
-                """.trimIndent()
+                val jsonBody = JSONObject().apply {
+                    put("service_id", "service_oh6tr9v")
+                    put("template_id", "template_c0ostbo")
+                    put("user_id", "O6x2Xz8OTJdNpUj6F")
+                    put(
+                        "template_params",
+                        JSONObject().apply {
+                            put("to_email", correoDestino)
+                            put("to_name", nombreConductor)
+                            put("codigo", codigo)
+                        }
+                    )
+                }.toString()
+
                 conn.outputStream.use { os ->
-                os.write(jsonBody.toByteArray(Charsets.UTF_8))
+                    os.write(jsonBody.toByteArray(Charsets.UTF_8))
                 }
-                val exitoso = conn.responseCode in 200..299
+
+                val responseCode = conn.responseCode
+                val responseText = try {
+                    val stream = if (responseCode in 200..299) conn.inputStream else conn.errorStream
+                    stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                } catch (_: Exception) {
+                    ""
+                }
+                conn.disconnect()
+
+                val exitoso = responseCode in 200..299
+                Log.d("EMAILJS", "Respuesta EmailJS: code=$responseCode body=$responseText")
                 Handler(Looper.getMainLooper()).post {
-                    onResultado(exitoso)
+                    onResultado(exitoso, "HTTP $responseCode ${responseText.take(120)}".trim())
                 }
-            }catch (e: Exception){
+            } catch (e: Exception) {
                 Log.e("EMAILJS", "Error enviando correo", e)
                 Handler(Looper.getMainLooper()).post {
-                    onResultado(false)
+                    onResultado(false, e.message ?: "Error de red")
                 }
             }
         }.start()
     }
 
-    fun generarYEnviarCodigo(correo: String, nombre: String, docId: String){
+    fun generarYEnviarCodigo(correo: String, nombre: String, docId: String) {
         val nuevoCodigo = (100000..999999).random().toString()
         codigoGenerado = nuevoCodigo
         cargando = true
@@ -93,30 +109,29 @@ fun FlujoRecuperarContrasenaModal(
                     correoDestino = correo,
                     nombreConductor = nombre.ifBlank { "Conductor" },
                     codigo = nuevoCodigo
-                ){
-                    enviado ->
+                ) { enviado, detalle ->
                     cargando = false
-                    if(enviado) {
+                    if (enviado) {
+                        Toast.makeText(context, "Código enviado a $correo", Toast.LENGTH_SHORT).show()
                         pasoActual = PasoRecuperacion.CODIGO
-                    }else{
+                    } else {
+                        Log.e("EMAILJS", "Fallo al enviar código: $detalle")
                         Toast.makeText(
                             context,
-                            "Error al enviar el correo",
-                            Toast.LENGTH_SHORT
+                            "No se pudo enviar el correo: $detalle",
+                            Toast.LENGTH_LONG
                         ).show()
                     }
                 }
             }
-            ?.addOnFailureListener{
-                e ->
+            ?.addOnFailureListener { e ->
                 cargando = false
                 Toast.makeText(
                     context,
-                    "Error al guardar el código",
+                    "Error al guardar el código: ${e.message}",
                     Toast.LENGTH_SHORT
                 ).show()
             }
-
     }
     when (pasoActual) {
         PasoRecuperacion.CORREO -> {
@@ -128,7 +143,7 @@ fun FlujoRecuperarContrasenaModal(
                     val correoLimpio = correoIngresado.trim().lowercase(Locale.ROOT)
 
                     if (!Patterns.EMAIL_ADDRESS.matcher(correoLimpio).matches()) {
-                        Toast.makeText(context, "Ingrese un correo válido", Toast.LENGTH_SHORT)
+                        Toast.makeText(context, "Ingrese un correo vÃ¡lido", Toast.LENGTH_SHORT)
                             .show()
                         return@OlvidasteContrasenaModal
                     }
@@ -159,7 +174,7 @@ fun FlujoRecuperarContrasenaModal(
                             cargando = false
                             Toast.makeText(
                                 context,
-                                "Error de conexión: ${e.message}",
+                                "Error de conexiÃ³n: ${e.message}",
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -185,7 +200,7 @@ fun FlujoRecuperarContrasenaModal(
                 }else{
                     Toast.makeText(
                         context,
-                        "Código incorrecto. Verifica e intenta de nuevo",
+                        "CÃ³digo incorrecto. Verifica e intenta de nuevo",
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -212,7 +227,7 @@ fun FlujoRecuperarContrasenaModal(
                             cargando = false
                             Toast.makeText(
                                 context,
-                                "Contraseña actualizada correctamente",
+                                "ContraseÃ±a actualizada correctamente",
                                 Toast.LENGTH_SHORT
                             ).show()
                             onContrasenaActualizada()

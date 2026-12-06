@@ -555,8 +555,8 @@ fun RegistroScreen(
                                                             "correo" to correoLimpio,
                                                             "departamento" to departamento,
                                                             "estado" to estado,
-                                                            "fechaRegistro" to nombre.trim()
-                                                                .uppercase(),
+                                                            "fechaRegistro" to Timestamp.now(),
+                                                            "nombre" to nombre.trim().uppercase(Locale.ROOT),
                                                             "numeroRegistro" to registroLimpio,
                                                             "perfilCompleto" to true,
                                                             "placa" to placaLimpia,
@@ -565,7 +565,7 @@ fun RegistroScreen(
                                                             "usuario" to usuario.trim()
                                                         )
 
-                                                        db.collection("taxista")
+                                                        db.collection("taxistas")
                                                             .add(nuevoUsuario)
                                                             .addOnSuccessListener { documento ->
                                                                 documento.update(

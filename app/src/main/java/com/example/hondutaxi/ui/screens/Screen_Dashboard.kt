@@ -22,6 +22,8 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import java.util.Calendar
 import java.util.Date
+import com.example.hondutaxi.ui.componente.BarraInferior
+import com.example.hondutaxi.ui.componente.Pestana
 
 private data class CarreraDashboard(
     val inicio: Date,
@@ -32,9 +34,12 @@ private data class CarreraDashboard(
 
 @Composable
 fun Screen_Dashboard(
-    onCerrarSesion: () -> Unit = {}
+    uidTaxista: String = "",
+    onCerrarSesion: () -> Unit = {},
+    onCambiarPestana: (Pestana) -> Unit = {}
 ) {
     val usuario = FirebaseAuth.getInstance().currentUser
+    val uidActivo = uidTaxista.ifBlank { usuario?.uid?:"" }
     val db = FirebaseFirestore.getInstance()
 
     var nombre by remember { mutableStateOf("Taxista") }
@@ -49,12 +54,10 @@ fun Screen_Dashboard(
         fecha = Calendar.getInstance()
     }
 
-    LaunchedEffect(usuario?.uid) {
-        val uid = usuario?.uid
-
-        if (uid != null) {
+    LaunchedEffect(uidActivo) {
+        if (uidActivo.isNotBlank()) {
             db.collection("taxistas")
-                .document(uid)
+                .document(uidActivo)
                 .get()
                 .addOnSuccessListener { documento ->
                     nombre = documento.getString("nombre") ?: "Taxista"
@@ -65,9 +68,7 @@ fun Screen_Dashboard(
     }
 
     fun cargarCarreras() {
-        val uid = usuario?.uid
-
-        if (uid == null) {
+        if (uidActivo.isBlank()) {
             error = "No hay una sesión activa."
             finalizadas = emptyList()
             activas = 0
@@ -91,7 +92,7 @@ fun Screen_Dashboard(
 
 
         db.collection("viajes")
-            .whereEqualTo("uidTaxista", uid)
+            .whereEqualTo("uidTaxista", uidActivo)
             .get()
             .addOnSuccessListener { documentos ->
                 val viajes = documentos.documents
@@ -132,7 +133,7 @@ fun Screen_Dashboard(
             }
     }
 
-    LaunchedEffect(fecha.timeInMillis, usuario?.uid) {
+    LaunchedEffect(fecha.timeInMillis, uidActivo) {
         cargarCarreras()
     }
 
@@ -156,303 +157,319 @@ fun Screen_Dashboard(
         .toList()
         .sortedByDescending { it.second }
         .take(5)
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(GrisClaro)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
-            .padding(top = 30.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    "Hola, $nombre 👋",
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Negro
-                )
-                Text("Tu resumen del día", color = Gris)
-            }
-
-            IconButton(onClick = { mostrarPerfil = true }) {
-                Icon(
-                    Icons.Default.Person,
-                    contentDescription = "Mi perfil",
-                    tint = Negro
-                )
-            }
+    Scaffold(
+        containerColor = GrisClaro,
+        bottomBar = {
+            BarraInferior(
+                pestanaActual = Pestana.DASHBOARD,
+                carrerasActivas = activas,
+                onSeleccionar = {
+                    seleccionada ->
+                    if(seleccionada != Pestana.DASHBOARD){
+                        onCambiarPestana(seleccionada)
+                    }
+                }
+            )
         }
-
-        Card(colors = CardDefaults.cardColors(containerColor = Blanco)) {
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(GrisClaro)
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(top = 30.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(8.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Column {
+                    Text(
+                        "Hola, $nombre 👋",
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Negro
+                    )
+                    Text("Tu resumen del día", color = Gris)
+                }
+
+                IconButton(onClick = { mostrarPerfil = true }) {
+                    Icon(
+                        Icons.Default.Person,
+                        contentDescription = "Mi perfil",
+                        tint = Negro
+                    )
+                }
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = Blanco)) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        TextButton(
+                            onClick = {
+                                fecha = (fecha.clone() as Calendar).apply {
+                                    add(Calendar.DAY_OF_MONTH, -1)
+                                }
+                            }
+                        ) {
+                            Icon(
+                                Icons.Default.ChevronLeft,
+                                contentDescription = "Día anterior"
+                            )
+                        }
+
+                        Button(
+                            onClick = { irAHoy() },
+                            modifier = Modifier.height(30.dp),
+                            contentPadding = PaddingValues(
+                                horizontal = 10.dp,
+                                vertical = 0.dp
+                            ),
+                            shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Amarillo
+                            )
+                        ) {
+                            Text(
+                                "Hoy",
+                                color = Negro,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    Text(
+                        "${fecha.get(Calendar.DAY_OF_MONTH)}/" +
+                                "${fecha.get(Calendar.MONTH) + 1}/" +
+                                "${fecha.get(Calendar.YEAR)}",
+                        color = Negro
+                    )
+
                     TextButton(
                         onClick = {
                             fecha = (fecha.clone() as Calendar).apply {
-                                add(Calendar.DAY_OF_MONTH, -1)
+                                add(Calendar.DAY_OF_MONTH, 1)
                             }
                         }
                     ) {
                         Icon(
-                            Icons.Default.ChevronLeft,
-                            contentDescription = "Día anterior"
-                        )
-                    }
-
-                    Button(
-                        onClick = { irAHoy() },
-                        modifier = Modifier.height(30.dp),
-                        contentPadding = PaddingValues(
-                            horizontal = 10.dp,
-                            vertical = 0.dp
-                        ),
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Amarillo
-                        )
-                    ) {
-                        Text(
-                            "Hoy",
-                            color = Negro,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
+                            Icons.Default.ChevronRight,
+                            contentDescription = "Día siguiente"
                         )
                     }
                 }
+            }
 
-                Text(
-                    "${fecha.get(Calendar.DAY_OF_MONTH)}/" +
-                            "${fecha.get(Calendar.MONTH) + 1}/" +
-                            "${fecha.get(Calendar.YEAR)}",
-                    color = Negro
-                )
-
-                TextButton(
-                    onClick = {
-                        fecha = (fecha.clone() as Calendar).apply {
-                            add(Calendar.DAY_OF_MONTH, 1)
-                        }
-                    }
+            if (cargando) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        Icons.Default.ChevronRight,
-                        contentDescription = "Día siguiente"
+                    CircularProgressIndicator(color = Amarillo)
+                }
+            } else if (error.isNotBlank()) {
+                Text(error, color = MaterialTheme.colorScheme.error)
+
+                Button(
+                    onClick = { cargarCarreras() },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Amarillo
+                    )
+                ) {
+                    Text("Reintentar", color = Negro)
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    TarjetaResumen(
+                        "Finalizadas",
+                        finalizadas.size.toString(),
+                        "Carreras del día",
+                        Icons.Default.Check,
+                        Modifier.weight(1f)
+                    )
+
+                    TarjetaResumen(
+                        "Activas ahora",
+                        activas.toString(),
+                        "En curso",
+                        Icons.Default.LocalTaxi,
+                        Modifier.weight(1f)
                     )
                 }
-            }
-        }
 
-        if (cargando) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(color = Amarillo)
-            }
-        } else if (error.isNotBlank()) {
-            Text(error, color = MaterialTheme.colorScheme.error)
+                if (finalizadas.isNotEmpty()) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Blanco)) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text("Distancia total", color = Gris)
 
-            Button(
-                onClick = { cargarCarreras() },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Amarillo
-                )
-            ) {
-                Text("Reintentar", color = Negro)
-            }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                TarjetaResumen(
-                    "Finalizadas",
-                    finalizadas.size.toString(),
-                    "Carreras del día",
-                    Icons.Default.Check,
-                    Modifier.weight(1f)
-                )
-
-                TarjetaResumen(
-                    "Activas ahora",
-                    activas.toString(),
-                    "En curso",
-                    Icons.Default.LocalTaxi,
-                    Modifier.weight(1f)
-                )
-            }
-
-            if (finalizadas.isNotEmpty()) {
-                Card(colors = CardDefaults.cardColors(containerColor = Blanco)) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text("Distancia total", color = Gris)
-
-                        Text(
-                            "${"%.1f".format(distanciaTotal)} km",
-                            fontSize = 30.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Negro
-                        )
-
-                        Text(
-                            "De carreras finalizadas",
-                            color = Gris,
-                            fontSize = 12.sp
-                        )
-                    }
-                }
-
-                Card(colors = CardDefaults.cardColors(containerColor = Blanco)) {
-                    Column(
-                        Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(
-                            "Carreras por hora",
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        val maximo = (carrerasPorHora.maxOfOrNull { it.second } ?: 0)
-                            .coerceAtLeast(1)
-
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(110.dp),
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                            verticalAlignment = Alignment.Bottom
-                        ) {
-                            carrerasPorHora.forEach { (hora, cantidad) ->
-                                Column(
-                                    Modifier.weight(1f),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Bottom
-                                ) {
-                                    Box(
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .height(
-                                                (75f * cantidad / maximo).coerceAtLeast(
-                                                    if (cantidad > 0) 4f else 0f
-                                                ).dp
-                                            )
-                                            .background(
-                                                if (cantidad > 0) Amarillo else GrisClaro,
-                                                RoundedCornerShape(3.dp)
-                                            )
-                                    )
-
-                                    if (hora % 3 == 0) {
-                                        Text(
-                                            "$hora",
-                                            fontSize = 9.sp,
-                                            color = Gris
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        if (horaPico != null && horaPico.second > 0) {
                             Text(
-                                "Hora pico: ${horaPico.first}:00 (${horaPico.second} carreras)",
+                                "${"%.1f".format(distanciaTotal)} km",
+                                fontSize = 30.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Negro
+                            )
+
+                            Text(
+                                "De carreras finalizadas",
                                 color = Gris,
                                 fontSize = 12.sp
                             )
                         }
                     }
-                }
 
-                Card(colors = CardDefaults.cardColors(containerColor = Blanco)) {
-                    Column(
-                        Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(
-                            "Barrios visitados",
-                            fontWeight = FontWeight.Bold
-                        )
+                    Card(colors = CardDefaults.cardColors(containerColor = Blanco)) {
+                        Column(
+                            Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                "Carreras por hora",
+                                fontWeight = FontWeight.Bold
+                            )
 
-                        barrios.forEach { (barrio, cantidad) ->
+                            val maximo = (carrerasPorHora.maxOfOrNull { it.second } ?: 0)
+                                .coerceAtLeast(1)
+
                             Row(
-                                Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(110.dp),
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                verticalAlignment = Alignment.Bottom
                             ) {
-                                Icon(
-                                    Icons.Default.LocationOn,
-                                    contentDescription = null,
-                                    tint = Gris
-                                )
+                                carrerasPorHora.forEach { (hora, cantidad) ->
+                                    Column(
+                                        Modifier.weight(1f),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Bottom
+                                    ) {
+                                        Box(
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .height(
+                                                    (75f * cantidad / maximo).coerceAtLeast(
+                                                        if (cantidad > 0) 4f else 0f
+                                                    ).dp
+                                                )
+                                                .background(
+                                                    if (cantidad > 0) Amarillo else GrisClaro,
+                                                    RoundedCornerShape(3.dp)
+                                                )
+                                        )
 
-                                Spacer(Modifier.width(8.dp))
+                                        if (hora % 3 == 0) {
+                                            Text(
+                                                "$hora",
+                                                fontSize = 9.sp,
+                                                color = Gris
+                                            )
+                                        }
+                                    }
+                                }
+                            }
 
+                            if (horaPico != null && horaPico.second > 0) {
                                 Text(
-                                    barrio,
-                                    Modifier.weight(1f),
-                                    color = Negro
-                                )
-
-                                Text(
-                                    "$cantidad",
-                                    fontWeight = FontWeight.Bold,
-                                    color = Negro
+                                    "Hora pico: ${horaPico.first}:00 (${horaPico.second} carreras)",
+                                    color = Gris,
+                                    fontSize = 12.sp
                                 )
                             }
                         }
                     }
-                }
-            } else {
-                Card(colors = CardDefaults.cardColors(containerColor = Blanco)) {
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.LocalTaxi,
-                            contentDescription = null,
-                            tint = Amarillo,
-                            modifier = Modifier.size(60.dp)
-                        )
 
-                        Text(
-                            "Aún no hay carreras este día",
-                            fontWeight = FontWeight.Bold,
-                            color = Negro
-                        )
-
-                        Text(
-                            "Elige otro día o consulta el resumen de hoy.",
-                            color = Gris
-                        )
-
-                        Button(
-                            onClick = { irAHoy() },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Amarillo
-                            )
+                    Card(colors = CardDefaults.cardColors(containerColor = Blanco)) {
+                        Column(
+                            Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text("Ver resumen de hoy", color = Negro)
+                            Text(
+                                "Barrios visitados",
+                                fontWeight = FontWeight.Bold
+                            )
+
+                            barrios.forEach { (barrio, cantidad) ->
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.Default.LocationOn,
+                                        contentDescription = null,
+                                        tint = Gris
+                                    )
+
+                                    Spacer(Modifier.width(8.dp))
+
+                                    Text(
+                                        barrio,
+                                        Modifier.weight(1f),
+                                        color = Negro
+                                    )
+
+                                    Text(
+                                        "$cantidad",
+                                        fontWeight = FontWeight.Bold,
+                                        color = Negro
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Card(colors = CardDefaults.cardColors(containerColor = Blanco)) {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.LocalTaxi,
+                                contentDescription = null,
+                                tint = Amarillo,
+                                modifier = Modifier.size(60.dp)
+                            )
+
+                            Text(
+                                "Aún no hay carreras este día",
+                                fontWeight = FontWeight.Bold,
+                                color = Negro
+                            )
+
+                            Text(
+                                "Elige otro día o consulta el resumen de hoy.",
+                                color = Gris
+                            )
+
+                            Button(
+                                onClick = { irAHoy() },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Amarillo
+                                )
+                            ) {
+                                Text("Ver resumen de hoy", color = Negro)
+                            }
                         }
                     }
                 }

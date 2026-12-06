@@ -2,6 +2,8 @@ package com.example.hondutaxi.ui.componente
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,16 +14,22 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 import com.example.hondutaxi.ui.theme.Amarillo
 import com.example.hondutaxi.ui.theme.Blanco
 import com.example.hondutaxi.ui.theme.Gris
+import com.example.hondutaxi.ui.theme.HonduTaxiTheme
 import com.example.hondutaxi.ui.theme.Negro
 
 // Menu inferior
@@ -42,9 +50,11 @@ fun BarraInferior(
     carrerasActivas: Int = 0,
     onSeleccionar: (Pestana) -> Unit
 ) {
-
-    Column {
-
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Blanco)
+    ){
         HorizontalDivider(color = androidx.compose.ui.graphics.Color(0xFFE0E0E0))
 
         Row(
@@ -53,10 +63,11 @@ fun BarraInferior(
                 .background(Blanco)
                 .navigationBarsPadding()
                 .padding(vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceAround
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically
         ) {
 
-            Pestana.values().forEach { pestana ->
+            Pestana.entries.forEach { pestana ->
 
                 val seleccionada = pestana == pestanaActual
 
@@ -66,12 +77,11 @@ fun BarraInferior(
                         .clickable { onSeleccionar(pestana) },
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-
-                    Box {
-
+                    Box(contentAlignment = Alignment.Center){
                         // Icono con hover si esta seleccionado
                         Box(
                             modifier = Modifier
+                                .clip(RoundedCornerShape(20.dp))
                                 .background(
                                     if (seleccionada) Amarillo else Blanco,
                                     RoundedCornerShape(20.dp)
@@ -97,13 +107,14 @@ fun BarraInferior(
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
+                                    .offset(x = (-6).dp, y = (-2).dp)
                                     .size(20.dp)
                                     .background(Amarillo, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
 
                                 Text(
-                                    text = carrerasActivas.toString(),
+                                    text = if (carrerasActivas > 99) "99+" else carrerasActivas.toString(),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Negro
@@ -127,5 +138,18 @@ fun BarraInferior(
                 }
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun BarraInferiorPreview(){
+    var seleccionada by remember { mutableStateOf(Pestana.DASHBOARD) }
+    HonduTaxiTheme{
+        BarraInferior(
+            pestanaActual = seleccionada,
+            carrerasActivas = 3,
+            onSeleccionar = {seleccionada = it}
+        )
     }
 }
