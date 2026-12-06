@@ -12,7 +12,20 @@
           "package_name": "com.hondutaxi.app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "477912328593-kqorqdaoui1rkq87t4pqdb8mpess5v5f.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.hondutaxi.app",
+            "certificate_hash": "cbebdd4fa837503babd641e28273a531bad200ff"
+          }
+        },
+        {
+          "client_id": "477912328593-s3d9ohlk0i6k2la11sp2be8ernph46fb.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyA31SAUjat4mwv6Urfd1AGTUdkRQmdxewA"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "477912328593-s3d9ohlk0i6k2la11sp2be8ernph46fb.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
