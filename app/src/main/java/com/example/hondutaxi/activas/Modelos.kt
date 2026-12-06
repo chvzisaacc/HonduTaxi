@@ -35,7 +35,11 @@ data class Zona(
     val nombre: String = "",
     val sector: String = "",
     val activa: Boolean = true,
-    val departamento: String = ""
+    val departamento: String = "",
+    // Opcionales: si la zona tiene punto central (y radio en metros) se detecta por GPS.
+    val latitud: Double? = null,
+    val longitud: Double? = null,
+    val radio: Double? = null
 )
 
 /** Datos del perfil del taxista que este módulo necesita. */
@@ -72,5 +76,8 @@ fun DocumentSnapshot.aZona(): Zona = Zona(
     nombre = getString("nombre").orEmpty(),
     sector = getString("sector").orEmpty(),
     activa = getBoolean("activa") ?: true,
-    departamento = getString("departamento").orEmpty()
+    departamento = getString("departamento").orEmpty(),
+    latitud = getDouble("latitud") ?: getDouble("lat"),
+    longitud = getDouble("longitud") ?: getDouble("lng"),
+    radio = getDouble("radio")
 )

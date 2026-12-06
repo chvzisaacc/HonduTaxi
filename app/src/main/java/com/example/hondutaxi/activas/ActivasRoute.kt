@@ -14,6 +14,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -26,7 +29,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 /**
  * Punto de entrada del módulo. Se llama desde la navegación del equipo:
  *
- *   ActivasRoute(uid = uidDelTaxista, onNuevaCarrera = {...}, onVerHistorial = {...}, onAgregarZona = {...})
+ *   ActivasRoute(uid = uidDelTaxista, onNuevaCarrera = {...}, onVerHistorial = {...})
  *
  * [onContador] avisa cuántas carreras activas hay (para el contador de la barra inferior).
  */
@@ -35,7 +38,6 @@ fun ActivasRoute(
     uid: String,
     onNuevaCarrera: () -> Unit,
     onVerHistorial: () -> Unit,
-    onAgregarZona: () -> Unit,
     modifier: Modifier = Modifier,
     onContador: (Int) -> Unit = {},
     vm: ActivasViewModel = viewModel()
@@ -46,18 +48,25 @@ fun ActivasRoute(
     LaunchedEffect(uid) { vm.iniciar(uid) }
     LaunchedEffect(ui.carreras.size) { onContador(ui.carreras.size) }
 
-    val pedirPermiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) vm.confirmar() else vm.gpsDenegado()
-    }
-    val confirmar = {
-        if (Ubicacion.tienePermiso(contexto)) vm.confirmar()
-        else pedirPermiso.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+    // Carrera que el taxista quiere finalizar mientras se pide el permiso de ubicación.
+    var pendiente by remember { mutableStateOf<Carrera?>(null) }
+    val pedirPermiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        val carrera = pendiente
+        pendiente = null
+        // Con o sin permiso se abre el modal; sin permiso mostrará "GPS no disponible".
+        if (carrera != null) vm.abrirFinalizar(carrera) else vm.detectar()
     }
 
     Box(modifier) {
         ActivasScreen(
             ui = ui,
-            onFinalizar = vm::abrirFinalizar,
+            onFinalizar = { carrera ->
+                if (Ubicacion.tienePermiso(contexto)) vm.abrirFinalizar(carrera)
+                else {
+                    pendiente = carrera
+                    pedirPermiso.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                }
+            },
             onNuevaCarrera = onNuevaCarrera,
             onVerHistorial = onVerHistorial,
             onCerrarAviso = vm::cerrarAviso
@@ -65,11 +74,11 @@ fun ActivasRoute(
         ui.finalizando?.let { f ->
             FinalizarCarreraSheet(
                 ui = f,
-                onDepartamento = vm::cambiarDepartamento,
-                onBuscar = vm::buscar,
-                onZona = vm::seleccionarZona,
-                onAgregarZona = onAgregarZona,
-                onConfirmar = { confirmar() },
+                onReintentarGps = {
+                    if (Ubicacion.tienePermiso(contexto)) vm.detectar()
+                    else pedirPermiso.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                },
+                onConfirmar = vm::confirmar,
                 onCancelar = vm::cancelar
             )
         }

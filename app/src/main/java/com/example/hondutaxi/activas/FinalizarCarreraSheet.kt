@@ -1,49 +1,33 @@
 package com.example.hondutaxi.activas
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -52,21 +36,36 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Pantallas 2, 3, 4 y 6: modal "Finalizar carrera" con sus estados
- * (inicial, zona seleccionada, finalizando y GPS no disponible).
+ * Modal "Finalizar carrera" con departamento y zona de bajada AUTOMÁTICOS (según Figma).
+ * Estados: detectando, listo, finalizando, GPS no disponible y error al guardar.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FinalizarCarreraSheet(
     ui: FinalizarUi,
-    onDepartamento: (String) -> Unit,
-    onBuscar: (String) -> Unit,
-    onZona: (Zona) -> Unit,
-    onAgregarZona: () -> Unit,
+    onReintentarGps: () -> Unit,
     onConfirmar: () -> Unit,
     onCancelar: () -> Unit
 ) {
-    val finalizando = ui.fase == FaseFinalizar.Finalizando
+    val fase = ui.fase
+    val detectando = fase == FaseFinalizar.Detectando
+    val finalizando = fase == FaseFinalizar.Finalizando
+    val sinGps = fase == FaseFinalizar.GpsNoDisponible
+    val d = ui.deteccion
+
+    val textoDepartamento = when {
+        detectando -> "Detectando..."
+        sinGps -> "No disponible"
+        else -> d?.departamento?.ifBlank { Ubicacion.NO_IDENTIFICADO } ?: "No disponible"
+    }
+    val textoZona = when {
+        detectando -> "Detectando..."
+        sinGps -> "Ubicación no disponible"
+        else -> d?.barrio ?: "Ubicación no disponible"
+    }
+    val ayuda = if (sinGps) "Activa tu ubicación para detectar la zona de bajada"
+    else "Zona detectada automáticamente con tu GPS"
+
     ModalBottomSheet(
         onDismissRequest = onCancelar,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -74,8 +73,10 @@ fun FinalizarCarreraSheet(
     ) {
         Column(Modifier.padding(horizontal = 20.dp).navigationBarsPadding()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Finalizar carrera", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Paleta.Texto,
-                    modifier = Modifier.weight(1f))
+                Text(
+                    "Finalizar carrera", fontWeight = FontWeight.Bold, fontSize = 18.sp,
+                    color = Paleta.Texto, modifier = Modifier.weight(1f)
+                )
                 IconButton(onClick = onCancelar, enabled = !finalizando) {
                     Icon(Icons.Default.Close, "Cerrar")
                 }
@@ -86,35 +87,31 @@ fun FinalizarCarreraSheet(
             )
             Spacer(Modifier.height(16.dp))
 
-            Etiqueta("Departamento")
-            SelectorDepartamento(ui.departamento, enabled = !finalizando, onSeleccion = onDepartamento)
+            Etiqueta("Departamento detectado")
+            CampoBloqueado(textoDepartamento, cargando = detectando)
             Spacer(Modifier.height(14.dp))
 
-            Etiqueta("Zona de bajada")
-            SelectorZona(ui, enabled = !finalizando, onBuscar = onBuscar, onZona = onZona)
+            Etiqueta("Zona de bajada · Automática")
+            CampoBloqueado(textoZona, cargando = detectando)
 
-            if (ui.fase == FaseFinalizar.GpsNoDisponible) {
+            if (sinGps) {
                 Spacer(Modifier.height(12.dp))
                 CajaError(
                     "No pudimos obtener tu ubicación.\nActiva el GPS para finalizar",
                     textoBoton = "Reintentar",
-                    onBoton = onConfirmar
+                    onBoton = onReintentarGps
                 )
             }
-            (ui.fase as? FaseFinalizar.Error)?.let {
+            (fase as? FaseFinalizar.Error)?.let {
                 Spacer(Modifier.height(12.dp))
                 CajaError(it.mensaje, textoBoton = "Reintentar", onBoton = onConfirmar)
             }
 
             Spacer(Modifier.height(10.dp))
-            Text(
-                "¿No encuentras tu zona? Agregar zona",
-                color = Paleta.Azul, fontSize = 12.sp,
-                modifier = Modifier.clickable(enabled = !finalizando, onClick = onAgregarZona)
-            )
+            Text(ayuda, color = Paleta.TextoSuave, fontSize = 11.sp)
             Spacer(Modifier.height(14.dp))
 
-            val puedeConfirmar = ui.zona != null && ui.fase == FaseFinalizar.Editando
+            val puedeConfirmar = fase == FaseFinalizar.Listo
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(
                     onClick = onCancelar, enabled = !finalizando,
@@ -160,94 +157,25 @@ private fun Etiqueta(texto: String) {
     Spacer(Modifier.height(6.dp))
 }
 
+/** Campo de solo lectura con candado (no se puede editar). */
 @Composable
-private fun SelectorDepartamento(actual: String, enabled: Boolean, onSeleccion: (String) -> Unit) {
-    var abierto by remember { mutableStateOf(false) }
-    Box {
-        Surface(
-            shape = RoundedCornerShape(10.dp),
-            border = BorderStroke(1.dp, Paleta.Borde),
-            color = Paleta.Tarjeta,
-            modifier = Modifier.fillMaxWidth().clickable(enabled = enabled) { abierto = true }
+private fun CampoBloqueado(texto: String, cargando: Boolean) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = Paleta.Fondo,
+        border = BorderStroke(1.dp, Paleta.Borde),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(Modifier.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(actual, color = Paleta.Texto, modifier = Modifier.weight(1f))
-                Icon(Icons.Default.ArrowDropDown, null, tint = Paleta.TextoSuave)
+            if (cargando) {
+                CircularProgressIndicator(Modifier.size(16.dp), color = Paleta.Amarillo, strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
             }
-        }
-        DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
-            ActivasConfig.DEPARTAMENTOS.forEach { dep ->
-                DropdownMenuItem(text = { Text(dep) }, onClick = {
-                    abierto = false
-                    onSeleccion(dep)
-                })
-            }
-        }
-    }
-}
-
-@Composable
-private fun SelectorZona(ui: FinalizarUi, enabled: Boolean, onBuscar: (String) -> Unit, onZona: (Zona) -> Unit) {
-    var abierto by remember { mutableStateOf(false) }
-    Column {
-        OutlinedTextField(
-            value = ui.busqueda,
-            onValueChange = {
-                onBuscar(it)
-                abierto = true
-            },
-            enabled = enabled,
-            singleLine = true,
-            placeholder = { Text("Busca el barrio o colonia de destino", fontSize = 13.sp) },
-            leadingIcon = { Icon(Icons.Default.Search, null) },
-            trailingIcon = {
-                IconButton(onClick = { abierto = !abierto }, enabled = enabled) {
-                    Icon(Icons.Default.ArrowDropDown, "Ver zonas")
-                }
-            },
-            shape = RoundedCornerShape(10.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Paleta.Amarillo, unfocusedBorderColor = Paleta.Borde
-            ),
-            modifier = Modifier.fillMaxWidth()
-        )
-        if (abierto && enabled) {
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, Paleta.Borde),
-                color = Paleta.Tarjeta,
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
-            ) {
-                when {
-                    ui.cargandoZonas -> Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) {
-                        CircularProgressIndicator(Modifier.size(20.dp), color = Paleta.Amarillo, strokeWidth = 2.dp)
-                    }
-
-                    ui.zonasFiltradas.isEmpty() -> Text(
-                        "No hay zonas que coincidan", color = Paleta.TextoSuave, fontSize = 13.sp,
-                        modifier = Modifier.padding(14.dp)
-                    )
-
-                    else -> LazyColumn(Modifier.heightIn(max = 180.dp)) {
-                        items(ui.zonasFiltradas, key = { it.id }) { z ->
-                            Column(
-                                Modifier.fillMaxWidth()
-                                    .clickable {
-                                        abierto = false
-                                        onZona(z)
-                                    }
-                                    .padding(horizontal = 14.dp, vertical = 10.dp)
-                            ) {
-                                Text(z.nombre, color = Paleta.Texto, fontWeight = FontWeight.Medium)
-                                if (z.sector.isNotBlank()) {
-                                    Text(z.sector, color = Paleta.TextoSuave, fontSize = 11.sp)
-                                }
-                            }
-                            HorizontalDivider(color = Paleta.Borde)
-                        }
-                    }
-                }
-            }
+            Text(texto, color = Paleta.Texto, modifier = Modifier.weight(1f))
+            Icon(Icons.Default.Lock, null, tint = Paleta.TextoSuave, modifier = Modifier.size(18.dp))
         }
     }
 }
