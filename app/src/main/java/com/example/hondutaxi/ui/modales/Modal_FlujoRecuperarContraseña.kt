@@ -96,7 +96,9 @@ fun FlujoRecuperarContrasenaModal(
                 ){
                     enviado ->
                     cargando = false
-                    if(enviado){
+                    if(enviado) {
+                        pasoActual = PasoRecuperacion.CODIGO
+                    }else{
                         Toast.makeText(
                             context,
                             "Error al enviar el correo",
