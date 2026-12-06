@@ -7,7 +7,8 @@ plugins {
 android {
     namespace = "com.example.hondutaxi"
     compileSdk {
-        version = release(37)
+        version = release(37) {
+        }
     }
 
 
@@ -43,6 +44,7 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
+    implementation("com.google.android.gms:play-services-location:21.3.0")
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
