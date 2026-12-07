@@ -348,44 +348,48 @@ fun Screen_Dashboard(
 
                             val maximo = (carrerasPorHora.maxOfOrNull { it.second } ?: 0)
                                 .coerceAtLeast(1)
-
                             Row(
                                 Modifier
                                     .fillMaxWidth()
-                                    .height(110.dp),
+                                    .height(80.dp),
                                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                                 verticalAlignment = Alignment.Bottom
                             ) {
-                                carrerasPorHora.forEach { (hora, cantidad) ->
-                                    Column(
-                                        Modifier.weight(1f),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Bottom
-                                    ) {
-                                        Box(
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .height(
-                                                    (75f * cantidad / maximo).coerceAtLeast(
-                                                        if (cantidad > 0) 4f else 0f
-                                                    ).dp
-                                                )
-                                                .background(
-                                                    if (cantidad > 0) Amarillo else GrisClaro,
-                                                    RoundedCornerShape(3.dp)
-                                                )
-                                        )
-
-                                        if (hora % 3 == 0) {
+                                carrerasPorHora.forEach { (_, cantidad) ->
+                                    Box(
+                                        Modifier
+                                            .weight(1f)
+                                            .height(
+                                                (80f * cantidad / maximo).coerceAtLeast(
+                                                    if (cantidad>0) 4f else 2f
+                                                ).dp
+                                            )
+                                            .background(
+                                                if(cantidad>0) Amarillo else GrisClaro,
+                                                RoundedCornerShape(3.dp)
+                                            )
+                                    )
+                                }
+                            }
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ){
+                                carrerasPorHora.forEach{(hora,_) ->
+                                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center){
+                                        if(hora%3==0){
                                             Text(
                                                 "$hora",
                                                 fontSize = 9.sp,
-                                                color = Gris
+                                                color = Gris,
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
                                         }
                                     }
                                 }
                             }
+
 
                             if (horaPico != null && horaPico.second > 0) {
                                 Text(
