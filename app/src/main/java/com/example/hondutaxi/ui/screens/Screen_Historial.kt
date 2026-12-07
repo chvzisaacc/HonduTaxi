@@ -93,16 +93,19 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import androidx.compose.material3.Scaffold
+import com.example.hondutaxi.ui.componente.BarraInferior
+import com.example.hondutaxi.ui.componente.Pestana
 
 private val ESTADOS_FINALIZADOS = listOf("finalizada", "finalizado", "FINALIZADA", "FINALIZADO")
 
-/**
- * Pantalla principal del módulo Historial para consultar las carreras finalizadas del taxista.
- */
+//Pantalla principal del módulo Historial para consultar las carreras finalizadas del taxista.
 @Composable
 fun Screen_Historial(
     uidTaxista: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    carrerasActivas: Int = 0,
+    onCambiarPestana: (Pestana) -> Unit = {}
 ) {
     val context = LocalContext.current
     val isPreview = LocalInspectionMode.current
@@ -205,120 +208,138 @@ fun Screen_Historial(
     val distanciaTotalKm = remember(viajesMostrados) {
         viajesMostrados.sumOf { it.distanciaRecorrida }
     }
-
-    Surface(
+    Scaffold(
         modifier = modifier.fillMaxSize(),
-        color = GrisClaro
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            // Encabezado principal
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Blanco)
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = "Historial",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = Negro
-                )
-                Text(
-                    text = "Consulta tus carreras finalizadas",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Gris
-                )
-            }
-
-            HorizontalDivider(color = Gris.copy(alpha = 0.1f))
-
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                // Selector de fecha
-                item {
-                    SelectorFechaCard(
-                        fechaMillis = fechaSeleccionadaMillis,
-                        onDiaAnterior = {
-                            fechaSeleccionadaMillis = desplazarDias(fechaSeleccionadaMillis, -1)
-                        },
-                        onDiaSiguiente = {
-                            fechaSeleccionadaMillis = desplazarDias(fechaSeleccionadaMillis, 1)
-                        },
-                        onAbrirCalendario = { mostrarDatePicker = true },
-                        onIrAHoy = { fechaSeleccionadaMillis = inicioDelDiaActualMillis() }
+        containerColor = GrisClaro,
+        bottomBar = {
+            BarraInferior(
+                pestanaActual = Pestana.HISTORIAL,
+                carrerasActivas = carrerasActivas,
+                onSeleccionar = {
+                    seleccionada ->
+                    if(seleccionada != Pestana.HISTORIAL){
+                        onCambiarPestana(seleccionada)
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            color = GrisClaro
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Encabezado principal
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Blanco)
+                        .padding(horizontal = 20.dp, vertical = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Historial",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Negro
+                    )
+                    Text(
+                        text = "Consulta tus carreras finalizadas",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Gris
                     )
                 }
 
-                // Tarjeta de resumen del día
-                item {
-                    ResumenDiaCard(
-                        totalCarreras = totalCarreras,
-                        distanciaTotalKm = distanciaTotalKm,
-                        isLoading = isLoading
-                    )
-                }
+                HorizontalDivider(color = Gris.copy(alpha = 0.1f))
 
-                // Título de sección
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Carreras del día",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Negro
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    // Selector de fecha
+                    item {
+                        SelectorFechaCard(
+                            fechaMillis = fechaSeleccionadaMillis,
+                            onDiaAnterior = {
+                                fechaSeleccionadaMillis = desplazarDias(fechaSeleccionadaMillis, -1)
+                            },
+                            onDiaSiguiente = {
+                                fechaSeleccionadaMillis = desplazarDias(fechaSeleccionadaMillis, 1)
+                            },
+                            onAbrirCalendario = { mostrarDatePicker = true },
+                            onIrAHoy = { fechaSeleccionadaMillis = inicioDelDiaActualMillis() }
                         )
-                        if (!isLoading && errorMensaje == null) {
+                    }
+
+                    // Tarjeta de resumen del día
+                    item {
+                        ResumenDiaCard(
+                            totalCarreras = totalCarreras,
+                            distanciaTotalKm = distanciaTotalKm,
+                            isLoading = isLoading
+                        )
+                    }
+
+                    // Título de sección
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                text = "$totalCarreras ${if (totalCarreras == 1) "registro" else "registros"}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Gris
+                                text = "Carreras del día",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Negro
                             )
-                        }
-                    }
-                }
-
-                when {
-                    isLoading -> {
-                        items(4) {
-                            CarreraSkeletonCard()
-                        }
-                    }
-
-                    errorMensaje != null -> {
-                        item {
-                            EstadoErrorCard(
-                                mensaje = errorMensaje ?: "No fue posible cargar las carreras.",
-                                onReintentar = { refreshTrigger++ }
-                            )
+                            if (!isLoading && errorMensaje == null) {
+                                Text(
+                                    text = "$totalCarreras ${if (totalCarreras == 1) "registro" else "registros"}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Gris
+                                )
+                            }
                         }
                     }
 
-                    viajesMostrados.isEmpty() -> {
-                        item {
-                            EstadoVacioCard(fechaMillis = fechaSeleccionadaMillis)
+                    when {
+                        isLoading -> {
+                            items(4) {
+                                CarreraSkeletonCard()
+                            }
                         }
-                    }
 
-                    else -> {
-                        items(
-                            items = viajesMostrados,
-                            key = { it.id }
-                        ) { viaje ->
-                            CarreraHistorialCard(
-                                viaje = viaje,
-                                onClick = { viajeSeleccionadoId = viaje.id }
-                            )
+                        errorMensaje != null -> {
+                            item {
+                                EstadoErrorCard(
+                                    mensaje = errorMensaje ?: "No fue posible cargar las carreras.",
+                                    onReintentar = { refreshTrigger++ }
+                                )
+                            }
+                        }
+
+                        viajesMostrados.isEmpty() -> {
+                            item {
+                                EstadoVacioCard(fechaMillis = fechaSeleccionadaMillis)
+                            }
+                        }
+
+                        else -> {
+                            items(
+                                items = viajesMostrados,
+                                key = { it.id }
+                            ) { viaje ->
+                                CarreraHistorialCard(
+                                    viaje = viaje,
+                                    onClick = { viajeSeleccionadoId = viaje.id }
+                                )
+                            }
                         }
                     }
                 }

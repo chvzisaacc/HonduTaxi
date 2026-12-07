@@ -18,6 +18,7 @@ import com.example.hondutaxi.ui.screens.LoginScreen
 import com.example.hondutaxi.ui.screens.RegistroScreen
 import com.example.hondutaxi.ui.screens.Screen_Dashboard
 import com.example.hondutaxi.ui.screens.Screen_NuevaCarrera
+import com.example.hondutaxi.ui.screens.Screen_Historial
 import com.example.hondutaxi.ui.theme.HonduTaxiTheme
 import com.google.firebase.firestore.FirebaseFirestore
 import java.util.Locale
@@ -240,25 +241,11 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             PantallaActual.HISTORIAL ->{
-                                Scaffold(
-                                    bottomBar = {
-                                        BarraInferior(
-                                            pestanaActual = Pestana.HISTORIAL,
-                                            carrerasActivas = carrerasActivasCount,
-                                            onSeleccionar = {navegarDesdeBarra(it)}
-                                        )
-                                    }
-                                ) {
-                                    innerPadding ->
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(innerPadding),
-                                        contentAlignment = Alignment.Center
-                                    ){
-                                        Text("Historial de Carreras")
-                                    }
-                                }
+                                Screen_Historial(
+                                    uidTaxista = taxistaUidActivo,
+                                    carrerasActivas = carrerasActivasCount,
+                                    onCambiarPestana = {navegarDesdeBarra(it)}
+                                )
                             }
                     }
                 }
