@@ -22,8 +22,10 @@ import com.example.hondutaxi.ui.screens.Screen_Historial
 import com.example.hondutaxi.ui.theme.HonduTaxiTheme
 import com.google.firebase.firestore.FirebaseFirestore
 import java.util.Locale
+import com.example.hondutaxi.ui.screens.PortadaScreen
 
 private enum class PantallaActual {
+    PORTADA,
     LOGIN,
     REGISTRO,
     COMPLETAR_PERFIL,
@@ -43,7 +45,7 @@ class MainActivity : ComponentActivity() {
                 val context = LocalContext.current
                 val db = remember { FirebaseFirestore.getInstance() }
 
-                var pantalla by remember { mutableStateOf(PantallaActual.LOGIN) }
+                var pantalla by remember { mutableStateOf(PantallaActual.PORTADA) }
 
                 // Datos temporales de google cuando no se completa el perfil
                 var uidGoogle by remember { mutableStateOf("") }
@@ -92,6 +94,13 @@ class MainActivity : ComponentActivity() {
                     pantalla = PantallaActual.DASHBOARD
                 }
                 when (pantalla) {
+                    PantallaActual.PORTADA ->{
+                        PortadaScreen(
+                            onComenzar = {
+                                pantalla = PantallaActual.LOGIN
+                            }
+                        )
+                    }
                     PantallaActual.LOGIN -> {
                         Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                             LoginScreen(
