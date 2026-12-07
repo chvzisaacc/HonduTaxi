@@ -113,7 +113,7 @@ fun LoginScreen(
                         val user = auth.currentUser
                         if(user == null){
                             cargandoGoogle = false
-                            mensaje = "No se puedo recuperar el usuario"
+                            mensaje = "No se pudo recuperar el usuario"
                             return@addOnCompleteListener
                         }
                         val uid = user.uid
@@ -252,13 +252,16 @@ fun LoginScreen(
                 focusedContainerColor = Blanco,
                 unfocusedContainerColor = Blanco,
                 focusedBorderColor = Amarillo,
+                focusedTextColor = Negro,
+                unfocusedTextColor = Negro,
+                cursorColor = Negro,
                 unfocusedBorderColor = Color.Transparent
             )
         )
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // TextFielde de contraseña
+        // TextField de contraseña
         Text(
             text = "Contraseña",
             fontSize = 12.sp,

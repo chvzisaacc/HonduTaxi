@@ -95,6 +95,9 @@ fun RegistroScreen(
         focusedContainerColor = Blanco,
         unfocusedContainerColor = Blanco,
         focusedBorderColor = Amarillo,
+        focusedTextColor = Negro,
+        unfocusedTextColor = Negro,
+        cursorColor = Negro,
         unfocusedBorderColor = Color(0xFFE0E0E0)
     )
 

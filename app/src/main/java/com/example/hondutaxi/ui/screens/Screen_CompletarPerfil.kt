@@ -76,6 +76,9 @@ fun CompletarPerfilScreen(
     val colorCampo = OutlinedTextFieldDefaults.colors(
         focusedContainerColor = Blanco,
         unfocusedContainerColor = Blanco,
+        focusedTextColor = Negro,
+        unfocusedTextColor = Negro,
+        cursorColor = Negro,
         focusedBorderColor = Amarillo,
         unfocusedBorderColor = Color(0xFFE0E0E0)
     )

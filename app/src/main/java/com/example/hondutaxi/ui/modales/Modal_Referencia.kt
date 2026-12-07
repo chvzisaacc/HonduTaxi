@@ -26,6 +26,9 @@ import com.example.hondutaxi.ui.theme.Negro
 fun colorCampoModal() = OutlinedTextFieldDefaults.colors(
     focusedContainerColor = GrisClaro,
     unfocusedContainerColor = GrisClaro,
+    focusedTextColor = Negro,
+    unfocusedTextColor = Negro,
+    cursorColor = Negro,
     focusedBorderColor = Amarillo,
     unfocusedBorderColor = Color.Transparent
 )
