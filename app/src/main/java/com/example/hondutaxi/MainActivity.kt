@@ -11,20 +11,17 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import com.example.hondutaxi.ui.componente.BarraInferior
 import com.example.hondutaxi.ui.componente.Pestana
 import com.example.hondutaxi.ui.screens.CompletarPerfilScreen
 import com.example.hondutaxi.ui.screens.LoginScreen
 import com.example.hondutaxi.ui.screens.RegistroScreen
+import com.example.hondutaxi.ui.screens.Screen_Activas
 import com.example.hondutaxi.ui.screens.Screen_Dashboard
 import com.example.hondutaxi.ui.screens.Screen_NuevaCarrera
 import com.example.hondutaxi.ui.screens.Screen_Historial
 import com.example.hondutaxi.ui.theme.HonduTaxiTheme
 import com.google.firebase.firestore.FirebaseFirestore
 import java.util.Locale
-import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
 
 private enum class PantallaActual {
     LOGIN,
@@ -64,15 +61,15 @@ class MainActivity : ComponentActivity() {
                         carrerasActivasCount = 0
                         onDispose {}
                     }else{
-                       val listener = db.collection("viajes")
-                           .whereEqualTo("uidTaxista", taxistaUidActivo)
-                           .addSnapshotListener { snapshots, _ ->
-                               if(snapshots != null){
-                                   carrerasActivasCount = snapshots.documents.count {
-                                       it.getString("estado").equals("activa", ignoreCase = true)
-                                   }
-                               }
-                           }
+                        val listener = db.collection("viajes")
+                            .whereEqualTo("uidTaxista", taxistaUidActivo)
+                            .addSnapshotListener { snapshots, _ ->
+                                if(snapshots != null){
+                                    carrerasActivasCount = snapshots.documents.count {
+                                        it.getString("estado").equals("activa", ignoreCase = true)
+                                    }
+                                }
+                            }
                         onDispose { listener.remove() }
                     }
                 }
@@ -168,87 +165,76 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                        PantallaActual.REGISTRO -> {
-                            Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                                RegistroScreen(
-                                    modifier = Modifier.padding(innerPadding),
-                                    onCrearCuenta = {
-                                        pantalla = PantallaActual.LOGIN
-                                    },
-                                    onIniciarSesion = {
-                                        pantalla = PantallaActual.LOGIN
-                                    }
-                                )
-                            }
-                        }
-
-                        PantallaActual.COMPLETAR_PERFIL -> {
-                            Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                                CompletarPerfilScreen(
-                                    modifier = Modifier.padding(innerPadding),
-                                    uid = uidGoogle,
-                                    nombreGoogle = nombreGoogle,
-                                    correoGoogle = correoGoogle,
-                                    onGuardarExitoso = {
-                                        entrarAlDashboardConUid(uidGoogle)
-                                    },
-                                    onUsarOtraCuenta = {
-                                        pantalla = PantallaActual.LOGIN
-                                    }
-                                )
-                            }
-                        }
-
-                        PantallaActual.DASHBOARD -> {
-                            Screen_Dashboard(
-                                uidTaxista = taxistaUidActivo,
-                                onCerrarSesion = {
-                                    taxistaUidActivo = ""
-                                    taxistaPlacaActiva =""
+                    PantallaActual.REGISTRO -> {
+                        Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                            RegistroScreen(
+                                modifier = Modifier.padding(innerPadding),
+                                onCrearCuenta = {
                                     pantalla = PantallaActual.LOGIN
                                 },
-                                onCambiarPestana = {navegarDesdeBarra(it)}
+                                onIniciarSesion = {
+                                    pantalla = PantallaActual.LOGIN
+                                }
                             )
                         }
-                            PantallaActual.NUEVA_CARRERA -> {
-                                Screen_NuevaCarrera(
-                                    uidTaxista = taxistaUidActivo,
-                                    placa = taxistaPlacaActiva,
-                                    carrerasActivas = carrerasActivasCount,
-                                    alAbrirActivas = {pantalla = PantallaActual.ACTIVAS},
-                                    onCambiarPestana = {navegarDesdeBarra(it)}
-                                )
-                            }
-                            PantallaActual.ACTIVAS -> {
-                                Scaffold(
-                                    bottomBar = {
-                                        BarraInferior(
-                                            pestanaActual = Pestana.ACTIVAS,
-                                            carrerasActivas = carrerasActivasCount,
-                                            onSeleccionar = { navegarDesdeBarra(it) }
-                                        )
-                                    }
-                                ) {
-                                    innerPadding ->
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(innerPadding),
-                                        contentAlignment = Alignment.Center
-                                    ){
-                                        Text("Careras Activas ($carrerasActivasCount")
-                                    }
+                    }
+
+                    PantallaActual.COMPLETAR_PERFIL -> {
+                        Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                            CompletarPerfilScreen(
+                                modifier = Modifier.padding(innerPadding),
+                                uid = uidGoogle,
+                                nombreGoogle = nombreGoogle,
+                                correoGoogle = correoGoogle,
+                                onGuardarExitoso = {
+                                    entrarAlDashboardConUid(uidGoogle)
+                                },
+                                onUsarOtraCuenta = {
+                                    pantalla = PantallaActual.LOGIN
                                 }
-                            }
-                            PantallaActual.HISTORIAL ->{
-                                Screen_Historial(
-                                    uidTaxista = taxistaUidActivo,
-                                    carrerasActivas = carrerasActivasCount,
-                                    onCambiarPestana = {navegarDesdeBarra(it)}
-                                )
-                            }
+                            )
+                        }
+                    }
+
+                    PantallaActual.DASHBOARD -> {
+                        Screen_Dashboard(
+                            uidTaxista = taxistaUidActivo,
+                            onCerrarSesion = {
+                                taxistaUidActivo = ""
+                                taxistaPlacaActiva =""
+                                pantalla = PantallaActual.LOGIN
+                            },
+                            onCambiarPestana = {navegarDesdeBarra(it)}
+                        )
+                    }
+
+                    PantallaActual.NUEVA_CARRERA -> {
+                        Screen_NuevaCarrera(
+                            uidTaxista = taxistaUidActivo,
+                            placa = taxistaPlacaActiva,
+                            carrerasActivas = carrerasActivasCount,
+                            alAbrirActivas = {pantalla = PantallaActual.ACTIVAS},
+                            onCambiarPestana = {navegarDesdeBarra(it)}
+                        )
+                    }
+
+                    PantallaActual.ACTIVAS -> {
+                        Screen_Activas(
+                            uidTaxista = taxistaUidActivo,
+                            carrerasActivas = carrerasActivasCount,
+                            onCambiarPestana = {navegarDesdeBarra(it)}
+                        )
+                    }
+
+                    PantallaActual.HISTORIAL -> {
+                        Screen_Historial(
+                            uidTaxista = taxistaUidActivo,
+                            carrerasActivas = carrerasActivasCount,
+                            onCambiarPestana = {navegarDesdeBarra(it)}
+                        )
                     }
                 }
             }
         }
     }
+}
