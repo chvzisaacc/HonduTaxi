@@ -21,10 +21,6 @@ import com.example.hondutaxi.activas.BarraInferiorActivas
 import com.example.hondutaxi.ui.theme.HonduTaxiTheme
 import com.google.firebase.auth.FirebaseAuth
 
-/**
- * TEMPORAL (rama Branch/DC): lanza solo el módulo Activas para probarlo.
- * Al integrar con el equipo, NO se sube este archivo.
- */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,7 +38,7 @@ class MainActivity : ComponentActivity() {
                     } else {
                         ActivasRoute(
                             uid = uid,
-                            onNuevaCarrera = { vm.crearCarreraDePrueba() }, // TEMPORAL: lo reemplaza Luis
+                            onNuevaCarrera = { vm.crearCarreraDePrueba() },
                             onVerHistorial = { },
                             onContador = { contador = it },
                             modifier = Modifier.weight(1f).statusBarsPadding(),
